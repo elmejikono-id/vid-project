@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { createBrowserClient } from "@supabase/ssr";
 import { signOut } from "./auth/actions";
 import {
   Activity, CalendarDays, CheckCircle2, ChevronDown, CircleHelp,
@@ -18,6 +19,21 @@ const platforms = [
 
 export default function Home() {
   const [active, setActive] = useState("Overview");
+  const [userEmail, setUserEmail] = useState("Loading...");
+
+  useEffect(() => {
+    const supabase = createBrowserClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+    );
+    supabase.auth.getUser().then(({ data, error }) => {
+      setUserEmail(error ? "Account" : data.user?.email || "Account");
+    });
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUserEmail(session?.user?.email || "Account");
+    });
+    return () => listener.subscription.unsubscribe();
+  }, []);
   const [channel, setChannel] = useState("All content");
   const nav = [
     ["Overview", LayoutDashboard], ["Video library", FolderOpen],
@@ -35,11 +51,11 @@ export default function Home() {
         <p className="nav-caption channel-caption">CONTENT CHANNELS</p>
         <button className={channel === "VIDEO AI" ? "channel-link selected" : "channel-link"} onClick={() => setChannel(channel === "VIDEO AI" ? "All content" : "VIDEO AI")}><i className="dot ai"/>VIDEO AI</button>
         <button className={channel === "VIDEO CLIPPERS" ? "channel-link selected" : "channel-link"} onClick={() => setChannel(channel === "VIDEO CLIPPERS" ? "All content" : "VIDEO CLIPPERS")}><i className="dot clips"/>VIDEO CLIPPERS</button>
-        <div className="sidebar-bottom"><button className="nav-link"><Settings2 size={17}/>Settings</button><div className="user-mini"><div className="user-avatar">E</div><div><b>Workspace owner</b><small>Administrator</small></div><MoreHorizontal size={17}/></div></div>
+        <div className="sidebar-bottom"><button className="nav-link"><Settings2 size={17}/>Settings</button><div className="user-mini"><div className="user-avatar">{userEmail.charAt(0).toUpperCase()}</div><div><b>{userEmail}</b><small>Signed in account</small></div><MoreHorizontal size={17}/></div></div>
       </aside>
 
       <section className="main">
-        <header className="topbar"><div className="crumb">Workspace <span>/</span> <b>{active}</b></div><div className="top-right"><span className="preview-state"><i/>Setup preview</span><button aria-label="Help" className="icon-btn"><CircleHelp size={18}/></button><form action={signOut}><button type="submit" className="outline-btn">Sign out</button></form><div className="user-avatar">E</div></div></header>
+        <header className="topbar"><div className="crumb">Workspace <span>/</span> <b>{active}</b></div><div className="top-right"><span className="preview-state"><i/>Setup preview</span><button aria-label="Help" className="icon-btn"><CircleHelp size={18}/></button><form action={signOut}><button type="submit" className="outline-btn">Sign out</button></form><div className="user-avatar" title={userEmail}>{userEmail.charAt(0).toUpperCase()}</div></div></header>
         <div className="content">
           <div className="welcome"><div><p className="eyebrow">YOUR PUBLISHING WORKSPACE</p><h1>{active === "Overview" ? "Your content command center" : active}</h1><p className="subheading">Manage short-form content across every channel, all in one place.</p></div><button className="primary-btn" onClick={() => setActive("Video library")}><Plus size={17}/>Add video</button></div>
 
