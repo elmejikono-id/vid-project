@@ -55,9 +55,16 @@ export default function Home() {
 
       setUserEmail(userResult.data.user?.email || "Account");
 
-      const queryError = videosResult.error || queuedResult.error || publishedResult.error || accountsResult.error || groupsResult.error;
+      const queryError = videosResult.error || queuedResult.error || publishedResult.error || accountsResult.error;
+      if (groupsResult.error) {
+        setGroupError(groupsResult.error.message);
+      } else {
+        setGroupError("");
+        setGroups(groupsResult.data || []);
+      }
+
       if (queryError) {
-        setDataError("Data Supabase belum bisa dimuat. Periksa tabel dan izin RLS.");
+        setDataError("Sebagian data dashboard belum bisa dimuat. Periksa tabel dan izin RLS.");
       } else {
         const rows = accountsResult.data || [];
         const connectedRows = rows.filter((row) => row.status === "connected");
@@ -72,7 +79,6 @@ export default function Home() {
           accounts: connectedRows.length,
         });
         setAccountCounts(byPlatform);
-        setGroups(groupsResult.data || []);
       }
       setDataLoading(false);
       setGroupsLoading(false);
