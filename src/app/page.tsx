@@ -20,19 +20,67 @@ const platforms = [
 export default function Home() {
   const [active, setActive] = useState("Overview");
   const [userEmail, setUserEmail] = useState("Loading...");
+  const [stats, setStats] = useState({ videos: 0, scheduled: 0, published: 0, accounts: 0 });
+  const [accountCounts, setAccountCounts] = useState<Record<string, number>>({});
+  const [dataLoading, setDataLoading] = useState(true);
+  const [dataError, setDataError] = useState("");
 
   useEffect(() => {
     const supabase = createBrowserClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
     );
-    supabase.auth.getUser().then(({ data, error }) => {
-      setUserEmail(error ? "Account" : data.user?.email || "Account");
-    });
+
+    let mounted = true;
+
+    async function loadDashboard() {
+      setDataLoading(true);
+      setDataError("");
+
+      const [userResult, videosResult, queuedResult, publishedResult, accountsResult] = await Promise.all([
+        supabase.auth.getUser(),
+        supabase.from("videos").select("id", { count: "exact", head: true }),
+        supabase.from("video_destinations").select("id", { count: "exact", head: true }).in("status", ["queued", "processing"]),
+        supabase.from("video_destinations").select("id", { count: "exact", head: true }).eq("status", "published"),
+        supabase.from("social_accounts").select("platform,status"),
+      ]);
+
+      if (!mounted) return;
+
+      setUserEmail(userResult.data.user?.email || "Account");
+
+      const queryError = videosResult.error || queuedResult.error || publishedResult.error || accountsResult.error;
+      if (queryError) {
+        setDataError("Data Supabase belum bisa dimuat. Periksa tabel dan izin RLS.");
+      } else {
+        const rows = accountsResult.data || [];
+        const connectedRows = rows.filter((row) => row.status === "connected");
+        const byPlatform: Record<string, number> = {};
+        for (const platform of ["youtube", "tiktok", "instagram", "facebook"]) {
+          byPlatform[platform] = connectedRows.filter((row) => row.platform === platform).length;
+        }
+        setStats({
+          videos: videosResult.count || 0,
+          scheduled: queuedResult.count || 0,
+          published: publishedResult.count || 0,
+          accounts: connectedRows.length,
+        });
+        setAccountCounts(byPlatform);
+      }
+      setDataLoading(false);
+    }
+
+    loadDashboard();
+
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       setUserEmail(session?.user?.email || "Account");
+      if (session?.user) loadDashboard();
     });
-    return () => listener.subscription.unsubscribe();
+
+    return () => {
+      mounted = false;
+      listener.subscription.unsubscribe();
+    };
   }, []);
   const [channel, setChannel] = useState("All content");
   const nav = [
@@ -60,15 +108,15 @@ export default function Home() {
           <div className="welcome"><div><p className="eyebrow">YOUR PUBLISHING WORKSPACE</p><h1>{active === "Overview" ? "Your content command center" : active}</h1><p className="subheading">Manage short-form content across every channel, all in one place.</p></div><button className="primary-btn" onClick={() => setActive("Video library")}><Plus size={17}/>Add video</button></div>
 
           <div className="stats">
-            <article className="stat"><div><span>Total videos</span><Video size={18}/></div><strong>0</strong><small>Videos in your library</small></article>
-            <article className="stat"><div><span>Scheduled</span><Clock3 size={18}/></div><strong>0</strong><small>Waiting in publish queue</small></article>
-            <article className="stat"><div><span>Published</span><CheckCircle2 size={18}/></div><strong>0</strong><small>Successfully published</small></article>
-            <article className="stat"><div><span>Connected accounts</span><Gauge size={18}/></div><strong>0 <em>/ ∞</em></strong><small>Dynamic multi-account support</small></article>
+            <article className="stat"><div><span>Total videos</span><Video size={18}/></div><strong>{dataLoading ? "…" : stats.videos}</strong><small>Videos in your library</small></article>
+            <article className="stat"><div><span>Scheduled</span><Clock3 size={18}/></div><strong>{dataLoading ? "…" : stats.scheduled}</strong><small>Waiting in publish queue</small></article>
+            <article className="stat"><div><span>Published</span><CheckCircle2 size={18}/></div><strong>{dataLoading ? "…" : stats.published}</strong><small>Successfully published</small></article>
+            <article className="stat"><div><span>Connected accounts</span><Gauge size={18}/></div><strong>{dataLoading ? "…" : stats.accounts} <em>/ ∞</em></strong><small>Dynamic multi-account support</small></article>
           </div>
 
           <div className="columns">
             <section className="panel"><div className="panel-heading"><div><h2>Social accounts</h2><p>Connect your publishing destinations.</p></div><button className="link-btn" onClick={() => setActive("Social accounts")}>Manage accounts →</button></div>
-              {platforms.map(({name, icon: Icon, tone}) => <div className="platform-row" key={name}><div className={"platform-icon "+tone}><Icon size={19}/></div><div className="platform-name"><b>{name}</b><small>0 accounts connected</small></div><span className="disconnected">Not connected</span><button className="outline-btn" onClick={() => setActive("Social accounts")}>Connect</button></div>)}
+              {platforms.map(({name, icon: Icon, tone}) => <div className="platform-row" key={name}><div className={"platform-icon "+tone}><Icon size={19}/></div><div className="platform-name"><b>{name}</b><small>{dataLoading ? "Loading…" : `${accountCounts[name.toLowerCase()] || 0} accounts connected`}</small></div><span className="disconnected">{(accountCounts[name.toLowerCase()] || 0) > 0 ? "Connected" : "Not connected"}</span><button className="outline-btn" onClick={() => setActive("Social accounts")}>Connect</button></div>)}
             </section>
             <section className="panel"><div className="panel-heading"><div><h2>Quick actions</h2><p>Shortcuts for your workflow.</p></div><Activity size={18}/></div>
               <button className="quick" onClick={() => setActive("Video library")}><CloudUpload size={19}/><span><b>Upload a video</b><small>Add a finished video to your library</small></span><strong>→</strong></button>
@@ -82,7 +130,8 @@ export default function Home() {
             <div className="setup-row"><Link2 size={18}/><span><b>Connect your first social account</b><small>OAuth integrations will be configured next.</small></span><em>Pending</em></div>
             <div className="setup-row"><CloudUpload size={18}/><span><b>Configure video storage</b><small>Supabase Storage setup is the next milestone.</small></span><em>Pending</em></div>
           </section>
-          <footer><ShieldCheck size={15}/> Social credentials stay server-side. <span>•</span> Multi-account ready.</footer>
+          {dataError && <p role="alert" style={{ color: "#b42318", fontSize: 11, margin: "0 0 12px" }}>{dataError}</p>}
+          <footer><ShieldCheck size={15}/> Live data from Supabase. <span>•</span> Multi-account ready.</footer>
         </div>
       </section>
     </main>
