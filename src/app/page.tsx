@@ -7,7 +7,7 @@ import {
   Activity, CalendarDays, CheckCircle2, ChevronDown, CircleHelp,
   Clapperboard, Clock3, CloudUpload, Facebook, FolderOpen, Gauge,
   Instagram, LayoutDashboard, Link2, ListVideo, MoreHorizontal, Music2,
-  Plus, Settings2, ShieldCheck, Video, Youtube, Trash2, Pencil, Users
+  Plus, Settings2, ShieldCheck, Video, Youtube, Trash2, Pencil, Users, ArrowLeft
 } from "lucide-react";
 
 const platforms = [
@@ -25,6 +25,8 @@ export default function Home() {
   const [dataLoading, setDataLoading] = useState(true);
   const [dataError, setDataError] = useState("");
   const [groups, setGroups] = useState<Array<{id:string;name:string;created_at:string}>>([]);
+  const [socialAccounts, setSocialAccounts] = useState<Array<{id:string;platform:string;display_name:string;platform_username:string|null;status:string;account_group_id:string|null}>>([]);
+  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [groupsLoading, setGroupsLoading] = useState(false);
   const [groupBusy, setGroupBusy] = useState(false);
   const [groupError, setGroupError] = useState("");
@@ -47,7 +49,7 @@ export default function Home() {
         supabase.from("videos").select("id", { count: "exact", head: true }),
         supabase.from("video_destinations").select("id", { count: "exact", head: true }).in("status", ["queued", "processing"]),
         supabase.from("video_destinations").select("id", { count: "exact", head: true }).eq("status", "published"),
-        supabase.from("social_accounts").select("platform,status"),
+        supabase.from("social_accounts").select("id,platform,display_name,platform_username,status,account_group_id"),
         supabase.from("account_groups").select("id,name,created_at").order("created_at", { ascending: true }),
       ]);
 
@@ -79,6 +81,7 @@ export default function Home() {
           accounts: connectedRows.length,
         });
         setAccountCounts(byPlatform);
+        setSocialAccounts(rows);
       }
       setDataLoading(false);
       setGroupsLoading(false);
@@ -153,7 +156,19 @@ export default function Home() {
 
           {active === "Account groups" && <section className="panel" style={{marginBottom:16}}>
             <div className="panel-heading"><div><h2>Account groups</h2><p>Buat grup terpisah untuk mengelola akun sosial yang berbeda.</p></div><button className="primary-btn" onClick={createGroup} disabled={groupBusy}><Plus size={16}/>Create group</button></div>
-            {groupsLoading ? <p className="subheading">Loading groups...</p> : groups.length === 0 ? <div style={{padding:"28px 10px",textAlign:"center"}}><Users size={28} style={{color:"#8b7de5",marginBottom:8}}/><b style={{display:"block",fontSize:12}}>Belum ada account group</b><p className="subheading" style={{marginTop:6}}>Buat Account A, Account B, dan seterusnya.</p></div> : groups.map((group) => <div key={group.id} className="platform-row"><div className="platform-icon"><FolderOpen size={18}/></div><div className="platform-name"><b>{group.name}</b><small>Dibuat {new Date(group.created_at).toLocaleDateString("id-ID")}</small></div><button className="outline-btn" onClick={() => renameGroup(group)} disabled={groupBusy}><Pencil size={13}/> Rename</button><button className="outline-btn" onClick={() => deleteGroup(group)} disabled={groupBusy} aria-label={`Delete ${group.name}`}><Trash2 size={13}/></button></div>)}
+            {groupsLoading ? <p className="subheading">Loading groups...</p> : groups.length === 0 ? <div style={{padding:"28px 10px",textAlign:"center"}}><Users size={28} style={{color:"#8b7de5",marginBottom:8}}/><b style={{display:"block",fontSize:12}}>Belum ada account group</b><p className="subheading" style={{marginTop:6}}>Buat Account A, Account B, dan seterusnya.</p></div> : groups.map((group) => { const count = socialAccounts.filter((account) => account.account_group_id === group.id).length; return <div key={group.id} className="platform-row"><div className="platform-icon"><FolderOpen size={18}/></div><div className="platform-name"><b>{group.name}</b><small>{count} social account{count === 1 ? "" : "s"} · Dibuat {new Date(group.created_at).toLocaleDateString("id-ID")}</small></div><button className="primary-btn" onClick={() => setSelectedGroupId(group.id)}>Open group →</button><button className="outline-btn" onClick={() => renameGroup(group)} disabled={groupBusy}><Pencil size={13}/> Rename</button><button className="outline-btn" onClick={() => deleteGroup(group)} disabled={groupBusy} aria-label={`Delete ${group.name}`}><Trash2 size={13}/></button></div>; })}
+            {selectedGroupId && (() => {
+              const selectedGroup = groups.find((group) => group.id === selectedGroupId);
+              if (!selectedGroup) return null;
+              const linkedAccounts = socialAccounts.filter((account) => account.account_group_id === selectedGroup.id);
+              return <section className="panel" style={{marginTop:18}}>
+                <div className="panel-heading"><div><button className="link-btn" onClick={() => setSelectedGroupId(null)}><ArrowLeft size={14}/> Back to groups</button><h2 style={{marginTop:10}}>{selectedGroup.name}</h2><p>Kelola akun media sosial yang menjadi anggota grup ini.</p></div><button className="outline-btn" onClick={() => renameGroup(selectedGroup)} disabled={groupBusy}><Pencil size={13}/> Rename group</button></div>
+                <div className="stats" style={{gridTemplateColumns:"repeat(4,minmax(0,1fr))",marginBottom:16}}>
+                  {platforms.map(({name,icon:Icon}) => <article className="stat" key={name}><div><span>{name}</span><Icon size={17}/></div><strong>{linkedAccounts.filter((account) => account.platform === name.toLowerCase()).length}</strong><small>Accounts in this group</small></article>)}
+                </div>
+                {linkedAccounts.length === 0 ? <div style={{padding:"26px 10px",textAlign:"center"}}><Users size={28} style={{color:"#8b7de5",marginBottom:8}}/><b style={{display:"block",fontSize:12}}>Belum ada akun di grup ini</b><p className="subheading" style={{marginTop:6}}>Akun yang sudah terhubung akan muncul di sini setelah ditambahkan ke grup ini.</p><p className="subheading" style={{marginTop:4}}>Integrasi OAuth untuk menghubungkan akun akan dibuat pada tahap berikutnya.</p></div> : linkedAccounts.map((account) => { const platform = platforms.find((item) => item.name.toLowerCase() === account.platform); const Icon = platform?.icon || Link2; return <div className="platform-row" key={account.id}><div className="platform-icon"><Icon size={18}/></div><div className="platform-name"><b>{account.display_name}</b><small>{account.platform_username || platform?.name || account.platform}</small></div><span className="disconnected">{account.status}</span></div>; })}
+              </section>;
+            })()}
             {groupError && <p role="alert" style={{color:"#b42318",fontSize:11,marginTop:12}}>{groupError}</p>}
           </section>}
           <div className="stats">
