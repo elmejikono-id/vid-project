@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { signOut } from "./auth/actions";
 import {
   Activity, CalendarDays, CheckCircle2, ChevronDown, CircleHelp,
   Clapperboard, Clock3, CloudUpload, Facebook, FolderOpen, Gauge,
@@ -38,7 +39,7 @@ export default function Home() {
       </aside>
 
       <section className="main">
-        <header className="topbar"><div className="crumb">Workspace <span>/</span> <b>{active}</b></div><div className="top-right"><span className="preview-state"><i/>Setup preview</span><button aria-label="Help" className="icon-btn"><CircleHelp size={18}/></button><div className="user-avatar">E</div></div></header>
+        <header className="topbar"><div className="crumb">Workspace <span>/</span> <b>{active}</b></div><div className="top-right"><span className="preview-state"><i/>Setup preview</span><button aria-label="Help" className="icon-btn"><CircleHelp size={18}/></button><form action={signOut}><button type="submit" className="outline-btn">Sign out</button></form><div className="user-avatar">E</div></div></header>
         <div className="content">
           <div className="welcome"><div><p className="eyebrow">YOUR PUBLISHING WORKSPACE</p><h1>{active === "Overview" ? "Your content command center" : active}</h1><p className="subheading">Manage short-form content across every channel, all in one place.</p></div><button className="primary-btn" onClick={() => setActive("Video library")}><Plus size={17}/>Add video</button></div>
 
