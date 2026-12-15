@@ -26,12 +26,9 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           <label style={{ fontSize: 12, color: "#555d70" }}>Email<input name="email" type="email" required autoComplete="email" placeholder="nama@email.com" style={inputStyle} /></label>
           <label style={{ fontSize: 12, color: "#555d70" }}>Password<input name="password" type="password" required autoComplete="current-password" placeholder="Minimal 6 karakter" style={inputStyle} /></label>
           <button type="submit" style={buttonStyle}>Login</button>
+          <button type="submit" formAction={signUp} style={{ ...buttonStyle, background: "#f0edff", color: "#6d5ce7" }}>Buat akun baru</button>
         </form>
-        <div style={{ borderTop: "1px solid #eaecf2", margin: "22px 0 16px" }} />
-        <form action={signUp} style={{ display: "grid", gap: 10 }}>
-          <p style={{ margin: 0, fontSize: 12, color: "#8990a1" }}>Belum punya akun? Daftar menggunakan email dan password di atas.</p>
-          <button type="submit" style={{ ...buttonStyle, background: "#f0edff", color: "#6d5ce7" }}>Buat akun baru</button>
-        </form>
+
       </section>
     </main>
   );
