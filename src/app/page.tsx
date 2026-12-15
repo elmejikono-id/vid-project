@@ -69,7 +69,8 @@ export default function Home() {
           published: publishedResult.count || 0,
           accounts: connectedRows.length,
         });
-        setAccountCounts(byPlatform);\n        setGroups(groupsResult.data || []);
+        setAccountCounts(byPlatform);
+        setGroups(groupsResult.data || []);
       }
       setDataLoading(false);
     }
