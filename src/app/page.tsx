@@ -82,11 +82,10 @@ export default function Home() {
       listener.subscription.unsubscribe();
     };
   }, []);
-  const [channel, setChannel] = useState("All content");
   const nav = [
     ["Overview", LayoutDashboard], ["Video library", FolderOpen],
     ["Publish queue", ListVideo], ["Calendar", CalendarDays],
-    ["Social accounts", Link2],
+    ["Social accounts", Link2], ["Account groups", Plus],
   ] as const;
 
   return (
@@ -96,16 +95,16 @@ export default function Home() {
         <div className="workspace"><div className="workspace-avatar">VP</div><div><b>My workspace</b><small>Personal workspace</small></div><ChevronDown size={15}/></div>
         <p className="nav-caption">WORKSPACE</p>
         <nav>{nav.map(([label, Icon]) => <button key={label} className={active === label ? "nav-link active" : "nav-link"} onClick={() => setActive(label)}><Icon size={17}/>{label}{label === "Publish queue" && <span className="nav-badge">0</span>}</button>)}</nav>
-        <p className="nav-caption channel-caption">CONTENT CHANNELS</p>
-        <button className={channel === "VIDEO AI" ? "channel-link selected" : "channel-link"} onClick={() => setChannel(channel === "VIDEO AI" ? "All content" : "VIDEO AI")}><i className="dot ai"/>VIDEO AI</button>
-        <button className={channel === "VIDEO CLIPPERS" ? "channel-link selected" : "channel-link"} onClick={() => setChannel(channel === "VIDEO CLIPPERS" ? "All content" : "VIDEO CLIPPERS")}><i className="dot clips"/>VIDEO CLIPPERS</button>
+        <p className="nav-caption channel-caption">ACCOUNT GROUPS</p>
+        <div className="group-hint">Create groups such as Account A and Account B. Each group can contain its own YouTube, TikTok, Facebook, and Instagram accounts.</div>
+        <button className="channel-link" onClick={() => setActive("Account groups")}><i className="dot ai"/>Manage account groups</button>
         <div className="sidebar-bottom"><button className="nav-link"><Settings2 size={17}/>Settings</button><div className="user-mini"><div className="user-avatar">{userEmail.charAt(0).toUpperCase()}</div><div><b>{userEmail}</b><small>Signed in account</small></div><MoreHorizontal size={17}/></div></div>
       </aside>
 
       <section className="main">
         <header className="topbar"><div className="crumb">Workspace <span>/</span> <b>{active}</b></div><div className="top-right"><span className="preview-state"><i/>Setup preview</span><button aria-label="Help" className="icon-btn"><CircleHelp size={18}/></button><form action={signOut}><button type="submit" className="outline-btn">Sign out</button></form><div className="user-avatar" title={userEmail}>{userEmail.charAt(0).toUpperCase()}</div></div></header>
         <div className="content">
-          <div className="welcome"><div><p className="eyebrow">YOUR PUBLISHING WORKSPACE</p><h1>{active === "Overview" ? "Your content command center" : active}</h1><p className="subheading">Manage short-form content across every channel, all in one place.</p></div><button className="primary-btn" onClick={() => setActive("Video library")}><Plus size={17}/>Add video</button></div>
+          <div className="welcome"><div><p className="eyebrow">YOUR PUBLISHING WORKSPACE</p><h1>{active === "Overview" ? "Your content command center" : active}</h1><p className="subheading">Manage videos and publish to the social accounts in each account group.</p></div><button className="primary-btn" onClick={() => setActive("Video library")}><Plus size={17}/>Add video</button></div>
 
           <div className="stats">
             <article className="stat"><div><span>Total videos</span><Video size={18}/></div><strong>{dataLoading ? "…" : stats.videos}</strong><small>Videos in your library</small></article>
@@ -115,7 +114,7 @@ export default function Home() {
           </div>
 
           <div className="columns">
-            <section className="panel"><div className="panel-heading"><div><h2>Social accounts</h2><p>Connect your publishing destinations.</p></div><button className="link-btn" onClick={() => setActive("Social accounts")}>Manage accounts →</button></div>
+            <section className="panel"><div className="panel-heading"><div><h2>Social accounts</h2><p>Connect YouTube, TikTok, Facebook, and Instagram accounts to your groups.</p></div><button className="link-btn" onClick={() => setActive("Social accounts")}>Manage accounts →</button></div>
               {platforms.map(({name, icon: Icon, tone}) => <div className="platform-row" key={name}><div className={"platform-icon "+tone}><Icon size={19}/></div><div className="platform-name"><b>{name}</b><small>{dataLoading ? "Loading…" : `${accountCounts[name.toLowerCase()] || 0} accounts connected`}</small></div><span className="disconnected">{(accountCounts[name.toLowerCase()] || 0) > 0 ? "Connected" : "Not connected"}</span><button className="outline-btn" onClick={() => setActive("Social accounts")}>Connect</button></div>)}
             </section>
             <section className="panel"><div className="panel-heading"><div><h2>Quick actions</h2><p>Shortcuts for your workflow.</p></div><Activity size={18}/></div>
