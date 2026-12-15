@@ -13,9 +13,6 @@ create table if not exists public.social_accounts (
   platform_account_id text,
   platform_username text,
   status text not null default 'pending' check (status in ('pending', 'connected', 'expired', 'revoked', 'error', 'disabled')),
-  access_token_encrypted text,
-  refresh_token_encrypted text,
-  token_expires_at timestamptz,
   granted_scopes text[] not null default '{}',
   account_metadata jsonb not null default '{}'::jsonb,
   last_error text,
@@ -26,6 +23,19 @@ create table if not exists public.social_accounts (
 
 create index if not exists social_accounts_user_platform_idx
   on public.social_accounts(user_id, platform, channel_type);
+
+-- OAuth credentials are isolated from user-readable account metadata.
+-- Only trusted server-side code using the service role may access this table.
+create table if not exists public.social_account_secrets (
+  social_account_id uuid primary key references public.social_accounts(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  access_token_encrypted text not null,
+  refresh_token_encrypted text,
+  token_expires_at timestamptz,
+  updated_at timestamptz not null default now()
+);
+alter table public.social_account_secrets enable row level security;
+-- Intentionally no authenticated-user policies on social_account_secrets.
 
 create table if not exists public.videos (
   id uuid primary key default gen_random_uuid(),
@@ -198,7 +208,7 @@ using (
   and (storage.foldername(name))[1] = auth.uid()::text
 );
 
--- NOTE: OAuth token columns are intended for application-level encrypted values.
--- Never store raw access or refresh tokens in these columns.
+-- NOTE: OAuth credentials are isolated in social_account_secrets and must be encrypted by server code.
+-- Never store raw access or refresh tokens in the database.
 -- Automatic cleanup is performed by a trusted server-side worker only after
 -- every selected destination is confirmed published and cleanup_after has elapsed.
