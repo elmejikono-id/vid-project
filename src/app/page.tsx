@@ -3,7 +3,7 @@
 import { useState } from "react";
 import {
   Activity, CalendarDays, CheckCircle2, ChevronDown, CircleHelp,
-  Clapperboard, Clock3, CloudUpload, Facebook, FolderVideo, Gauge,
+  Clapperboard, Clock3, CloudUpload, Facebook, FolderOpen, Gauge,
   Instagram, LayoutDashboard, Link2, ListVideo, MoreHorizontal, Music2,
   Plus, Settings2, ShieldCheck, Video, Youtube
 } from "lucide-react";
@@ -19,7 +19,7 @@ export default function Home() {
   const [active, setActive] = useState("Overview");
   const [channel, setChannel] = useState("All content");
   const nav = [
-    ["Overview", LayoutDashboard], ["Video library", FolderVideo],
+    ["Overview", LayoutDashboard], ["Video library", FolderOpen],
     ["Publish queue", ListVideo], ["Calendar", CalendarDays],
     ["Social accounts", Link2],
   ] as const;
