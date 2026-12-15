@@ -7,7 +7,7 @@ import {
   Activity, CalendarDays, CheckCircle2, ChevronDown, CircleHelp,
   Clapperboard, Clock3, CloudUpload, Facebook, FolderOpen, Gauge,
   Instagram, LayoutDashboard, Link2, ListVideo, MoreHorizontal, Music2,
-  Plus, Settings2, ShieldCheck, Video, Youtube
+  Plus, Settings2, ShieldCheck, Video, Youtube, Trash2, Pencil, Users
 } from "lucide-react";
 
 const platforms = [
@@ -24,6 +24,10 @@ export default function Home() {
   const [accountCounts, setAccountCounts] = useState<Record<string, number>>({});
   const [dataLoading, setDataLoading] = useState(true);
   const [dataError, setDataError] = useState("");
+  const [groups, setGroups] = useState<Array<{id:string;name:string;created_at:string}>>([]);
+  const [groupsLoading, setGroupsLoading] = useState(false);
+  const [groupBusy, setGroupBusy] = useState(false);
+  const [groupError, setGroupError] = useState("");
 
   useEffect(() => {
     const supabase = createBrowserClient(
@@ -37,7 +41,7 @@ export default function Home() {
       setDataLoading(true);
       setDataError("");
 
-      const [userResult, videosResult, queuedResult, publishedResult, accountsResult] = await Promise.all([
+      const [userResult, videosResult, queuedResult, publishedResult, accountsResult, groupsResult] = await Promise.all([
         supabase.auth.getUser(),
         supabase.from("videos").select("id", { count: "exact", head: true }),
         supabase.from("video_destinations").select("id", { count: "exact", head: true }).in("status", ["queued", "processing"]),
@@ -49,7 +53,7 @@ export default function Home() {
 
       setUserEmail(userResult.data.user?.email || "Account");
 
-      const queryError = videosResult.error || queuedResult.error || publishedResult.error || accountsResult.error;
+      const queryError = videosResult.error || queuedResult.error || publishedResult.error || accountsResult.error || groupsResult.error;
       if (queryError) {
         setDataError("Data Supabase belum bisa dimuat. Periksa tabel dan izin RLS.");
       } else {
@@ -65,7 +69,7 @@ export default function Home() {
           published: publishedResult.count || 0,
           accounts: connectedRows.length,
         });
-        setAccountCounts(byPlatform);
+        setAccountCounts(byPlatform);\n        setGroups(groupsResult.data || []);
       }
       setDataLoading(false);
     }
@@ -82,6 +86,37 @@ export default function Home() {
       listener.subscription.unsubscribe();
     };
   }, []);
+  async function createGroup() {
+    const name = window.prompt("Nama account group (contoh: Account A):")?.trim();
+    if (!name) return;
+    setGroupBusy(true); setGroupError("");
+    const supabase = createBrowserClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
+    const { data: userData } = await supabase.auth.getUser();
+    if (!userData.user) { setGroupError("Sesi login tidak ditemukan."); setGroupBusy(false); return; }
+    const { data, error } = await supabase.from("account_groups").insert({ user_id: userData.user.id, name }).select("id,name,created_at").single();
+    if (error) setGroupError(error.message); else setGroups((current) => [...current, data]);
+    setGroupBusy(false);
+  }
+
+  async function renameGroup(group: {id:string;name:string}) {
+    const name = window.prompt("Ubah nama account group:", group.name)?.trim();
+    if (!name || name === group.name) return;
+    setGroupBusy(true); setGroupError("");
+    const supabase = createBrowserClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
+    const { data, error } = await supabase.from("account_groups").update({ name }).eq("id", group.id).select("id,name,created_at").single();
+    if (error) setGroupError(error.message); else setGroups((current) => current.map((item) => item.id === group.id ? data : item));
+    setGroupBusy(false);
+  }
+
+  async function deleteGroup(group: {id:string;name:string}) {
+    if (!window.confirm(`Hapus group "${group.name}"? Akun sosial di dalamnya tidak ikut terhapus.`)) return;
+    setGroupBusy(true); setGroupError("");
+    const supabase = createBrowserClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
+    const { error } = await supabase.from("account_groups").delete().eq("id", group.id);
+    if (error) setGroupError(error.message); else setGroups((current) => current.filter((item) => item.id !== group.id));
+    setGroupBusy(false);
+  }
+
   const nav = [
     ["Overview", LayoutDashboard], ["Video library", FolderOpen],
     ["Publish queue", ListVideo], ["Calendar", CalendarDays],
@@ -106,6 +141,11 @@ export default function Home() {
         <div className="content">
           <div className="welcome"><div><p className="eyebrow">YOUR PUBLISHING WORKSPACE</p><h1>{active === "Overview" ? "Your content command center" : active}</h1><p className="subheading">Manage videos and publish to the social accounts in each account group.</p></div><button className="primary-btn" onClick={() => setActive("Video library")}><Plus size={17}/>Add video</button></div>
 
+          {active === "Account groups" && <section className="panel" style={{marginBottom:16}}>
+            <div className="panel-heading"><div><h2>Account groups</h2><p>Buat grup terpisah untuk mengelola akun sosial yang berbeda.</p></div><button className="primary-btn" onClick={createGroup} disabled={groupBusy}><Plus size={16}/>Create group</button></div>
+            {groupsLoading ? <p className="subheading">Loading groups...</p> : groups.length === 0 ? <div style={{padding:"28px 10px",textAlign:"center"}}><Users size={28} style={{color:"#8b7de5",marginBottom:8}}/><b style={{display:"block",fontSize:12}}>Belum ada account group</b><p className="subheading" style={{marginTop:6}}>Buat Account A, Account B, dan seterusnya.</p></div> : groups.map((group) => <div key={group.id} className="platform-row"><div className="platform-icon"><FolderOpen size={18}/></div><div className="platform-name"><b>{group.name}</b><small>Dibuat {new Date(group.created_at).toLocaleDateString("id-ID")}</small></div><button className="outline-btn" onClick={() => renameGroup(group)} disabled={groupBusy}><Pencil size={13}/> Rename</button><button className="outline-btn" onClick={() => deleteGroup(group)} disabled={groupBusy} aria-label={`Delete ${group.name}`}><Trash2 size={13}/></button></div>)}
+            {groupError && <p role="alert" style={{color:"#b42318",fontSize:11,marginTop:12}}>{groupError}</p>}
+          </section>}
           <div className="stats">
             <article className="stat"><div><span>Total videos</span><Video size={18}/></div><strong>{dataLoading ? "…" : stats.videos}</strong><small>Videos in your library</small></article>
             <article className="stat"><div><span>Scheduled</span><Clock3 size={18}/></div><strong>{dataLoading ? "…" : stats.scheduled}</strong><small>Waiting in publish queue</small></article>
