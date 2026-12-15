@@ -39,6 +39,7 @@ export default function Home() {
 
     async function loadDashboard() {
       setDataLoading(true);
+      setGroupsLoading(true);
       setDataError("");
 
       const [userResult, videosResult, queuedResult, publishedResult, accountsResult, groupsResult] = await Promise.all([
@@ -47,6 +48,7 @@ export default function Home() {
         supabase.from("video_destinations").select("id", { count: "exact", head: true }).in("status", ["queued", "processing"]),
         supabase.from("video_destinations").select("id", { count: "exact", head: true }).eq("status", "published"),
         supabase.from("social_accounts").select("platform,status"),
+        supabase.from("account_groups").select("id,name,created_at").order("created_at", { ascending: true }),
       ]);
 
       if (!mounted) return;
@@ -73,6 +75,7 @@ export default function Home() {
         setGroups(groupsResult.data || []);
       }
       setDataLoading(false);
+      setGroupsLoading(false);
     }
 
     loadDashboard();
